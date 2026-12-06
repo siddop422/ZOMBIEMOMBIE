@@ -1,0 +1,73 @@
+name: Build and publish OUTBREAK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows-portable:
+    name: Build Windows portable release
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Compile dependency-free Windows launcher
+        shell: cmd
+        run: cl /nologo /std:c++17 /O2 /MT /DUNICODE /D_UNICODE src\launcher.cpp /link /SUBSYSTEM:WINDOWS shell32.lib /OUT:OUTBREAK-DEAD-CITY.exe
+
+      - name: Validate release inputs
+        shell: pwsh
+        run: |
+          if (!(Test-Path "index.html")) { throw "index.html is missing" }
+          if (!(Test-Path "OUTBREAK-DEAD-CITY.exe")) { throw "Launcher EXE is missing" }
+          $page = Get-Content "index.html" -Raw
+          foreach ($required in @('getContext("webgl"', 'NIGHTFALL-7', 'function updateAgents', 'function updatePlayer')) {
+            if (!$page.Contains($required)) { throw "Game validation failed: missing $required" }
+          }
+
+      - name: Assemble portable package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item index.html dist/index.html
+          Copy-Item OUTBREAK-DEAD-CITY.exe dist/OUTBREAK-DEAD-CITY.exe
+          Copy-Item README.md dist/README.txt
+          Compress-Archive -Path dist/index.html,dist/OUTBREAK-DEAD-CITY.exe,dist/README.txt -DestinationPath dist/OUTBREAK-DEAD-CITY-Windows-Portable.zip -CompressionLevel Optimal -Force
+          Get-ChildItem dist | Select-Object Name,Length | Format-Table -AutoSize
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OUTBREAK-DEAD-CITY-Windows-Portable
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: OUTBREAK: DEAD CITY v0.1.${{ github.run_number }}
+          body: |
+            First playable offline simulation build.
+
+            Includes:
+            - Self-contained WebGL HTML game
+            - Dependency-free Windows launcher
+            - Windows portable ZIP
+
+            The EXE opens the adjacent index.html in your default browser. A modern browser with WebGL support is required.
+          files: |
+            dist/index.html
+            dist/OUTBREAK-DEAD-CITY.exe
+            dist/OUTBREAK-DEAD-CITY-Windows-Portable.zip
+          fail_on_unmatched_files: true
+          make_latest: true
