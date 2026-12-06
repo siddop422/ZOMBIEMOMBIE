@@ -4,12 +4,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  issues:
+    types: [opened]
 
 permissions:
   contents: write
 
 jobs:
   windows-portable:
+    if: github.event_name != 'issues' || contains(github.event.issue.title, '[build-release]')
     name: Build Windows portable release
     runs-on: windows-latest
     steps:
