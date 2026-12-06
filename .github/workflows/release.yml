@@ -24,7 +24,7 @@ jobs:
 
       - name: Compile dependency-free Windows launcher
         shell: cmd
-        run: cl /nologo /std:c++17 /O2 /MT /DUNICODE /D_UNICODE src\launcher.cpp /link /SUBSYSTEM:WINDOWS shell32.lib /OUT:OUTBREAK-DEAD-CITY.exe
+        run: cl /nologo /std:c++17 /O2 /MT /DUNICODE /D_UNICODE src\launcher.cpp /link /SUBSYSTEM:WINDOWS shell32.lib user32.lib /OUT:OUTBREAK-DEAD-CITY.exe
 
       - name: Validate release inputs
         shell: pwsh
